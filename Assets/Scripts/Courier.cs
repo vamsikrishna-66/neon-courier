@@ -13,7 +13,9 @@ public class Courier : GameBase
     private GameObject player;
     private int lane = 1, parcels, dodged, lives = 3;
     private float elapsed, spawnTimer = 0.8f, invincible;
-    private bool finished;
+    private bool finished, paused;
+    private int bestScore;
+    private int Score => parcels * 100 + dodged * 10;
     private float Lane(int value) => (value - 1) * 2.4f;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -21,6 +23,7 @@ public class Courier : GameBase
 
     private void Start()
     {
+        bestScore = PlayerPrefs.GetInt("NeonCourier.BestScore", 0);
         SetupCamera(new Vector3(0, 12, 1), new Vector3(90, 0, 0), 8.5f);
         Shape(PrimitiveType.Cube, "Road", new Vector3(0, -0.3f, 1), new Vector3(7.6f, 0.2f, 40), Ink * 2);
         for (int i = 0; i < 2; i++)
@@ -36,6 +39,8 @@ public class Courier : GameBase
     {
         if (Input.GetKeyDown(KeyCode.R)) { Restart(); return; }
         if (finished) return;
+        if (Input.GetKeyDown(KeyCode.P)) paused = !paused;
+        if (paused) return;
         if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) lane = Mathf.Max(0, lane - 1);
         if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) lane = Mathf.Min(2, lane + 1);
         float dt = Time.deltaTime;
@@ -75,6 +80,12 @@ public class Courier : GameBase
             }
         }
         finished = lives <= 0 || parcels >= 20;
+        if (finished && Score > bestScore)
+        {
+            bestScore = Score;
+            PlayerPrefs.SetInt("NeonCourier.BestScore", bestScore);
+            PlayerPrefs.Save();
+        }
     }
 
     private void Spawn(int atLane, bool parcel)
@@ -87,7 +98,9 @@ public class Courier : GameBase
     private void OnGUI()
     {
         BeginHUD("NEON COURIER", $"Parcels  {parcels}/20    Lives  {lives}    Dodged  {dodged}");
-        GUI.Label(new Rect(30, 132, 430, 28), "A / D or arrows to switch lanes   |   R restart", Small);
+        GUI.Label(new Rect(30, 132, 430, 28), "A / D or arrows • P pause • R restart", Small);
+        GUI.Label(new Rect(30, 160, 430, 28), $"Score {Score}   Best {bestScore}", Small);
+        if (paused) GUI.Label(new Rect(30, 188, 430, 28), "Paused — press P to resume", Body);
         if (finished) EndScreen(lives > 0 ? "Delivery complete" : "Courier down", $"Parcels: {parcels}   •   Time: {elapsed:0}s");
     }
 }
